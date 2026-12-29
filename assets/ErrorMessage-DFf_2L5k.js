@@ -1,0 +1,1 @@
+import{j as r,I as n}from"./index-DU-RHlH6.js";function t({message:s,onRetry:e}){return r.jsxs("div",{className:"error-container",children:[r.jsx(n,{name:"warning",size:48}),r.jsx("p",{className:"error-text",role:"alert",children:s||"Ha ocurrido un error"}),e&&r.jsx("button",{type:"button",className:"error-retry",onClick:e,children:"Reintentar"})]})}export{t as E};

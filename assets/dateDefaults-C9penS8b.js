@@ -1,0 +1,1 @@
+function e(t){return String(t).padStart(2,"0")}function n(t=new Date){return`${t.getFullYear()}-${e(t.getMonth()+1)}-${e(t.getDate())}`}function u(t=new Date){return`${n(t)}T${e(t.getHours())}:${e(t.getMinutes())}`}export{u as a,n as g};
