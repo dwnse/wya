@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { SkinViewer } from 'skinview3d'
 import { Icon } from './Icons.jsx'
 import { consultarPerfilMinecraft, perfilMinecraftEnCache } from '../services/minecraftService.js'
 
@@ -15,7 +14,7 @@ function getCapeTextureUrl(cape, profile) {
     return cape.textureUrl || cape.url
 }
 
-function CapeViewer({ cape, profile }) {
+function CapeViewer({ cape, profile, SkinViewer }) {
     const canvasRef = useRef(null)
     const viewerRef = useRef(null)
     const [loading, setLoading] = useState(true)
@@ -76,7 +75,7 @@ function CapeViewer({ cape, profile }) {
             viewerRef.current = null
             viewer.dispose()
         }
-    }, [textureUrl])
+    }, [textureUrl, SkinViewer])
 
     if (!textureUrl) return null
 
@@ -89,20 +88,38 @@ function CapeViewer({ cape, profile }) {
 }
 
 function MinecraftProfileCard({ username, fallbackName = 'Jugador', cachedMember, onAvatarChange }) {
+    const [SkinViewer, setViewer] = useState(null)
+    const [viewerError, setViewerError] = useState(false)
+    useEffect(() => {
+        let active = true
+        import('skinview3d').then(module => {
+            if (active) setViewer(() => module.SkinViewer)
+        }).catch(() => {
+            if (active) setViewerError(true)
+        })
+        return () => { active = false }
+    }, [])
+
     const [profile, setProfile] = useState(null)
     const [loading, setLoading] = useState(Boolean(username))
     const canvasRef = useRef(null)
     const activeCape = profile?.cape ? { source: 'Minecraft', textureUrl: profile.cape, url: profile.cape } : null
 
     useEffect(() => {
-        if (loading || !profile?.skin || !canvasRef.current) return undefined
-        const viewer = new SkinViewer({
-            canvas: canvasRef.current,
-            width: 260,
-            height: 320,
-            skin: profile.skin,
-            cape: profile.cape || undefined
-        })
+        if (!SkinViewer || loading || !profile?.skin || !canvasRef.current) return undefined
+        let viewer
+        try {
+            viewer = new SkinViewer({
+                canvas: canvasRef.current,
+                width: 260,
+                height: 320,
+                skin: profile.skin,
+                cape: profile.cape || undefined
+            })
+        } catch {
+            setViewerError(true)
+            return undefined
+        }
         viewer.fov = 50
         viewer.zoom = 0.72
         viewer.controls.enableZoom = true
@@ -110,7 +127,7 @@ function MinecraftProfileCard({ username, fallbackName = 'Jugador', cachedMember
         viewer.renderer.setClearColor(0x000000, 0)
 
         return () => viewer.dispose()
-    }, [loading, profile])
+    }, [loading, profile, SkinViewer])
 
     useEffect(() => {
         let active = true
@@ -151,15 +168,15 @@ function MinecraftProfileCard({ username, fallbackName = 'Jugador', cachedMember
             <div className="panel-title"><span>Perfil Minecraft Java</span><Icon name="skull" size={17} /></div>
             {loading ? <div className="minecraft-profile-loading">Consultando perfil Premium...</div> : <div className="minecraft-profile-content">
                 <div className="minecraft-profile-main">
-                    <div className="minecraft-skin-frame"><canvas ref={canvasRef} aria-label={`Avatar 3D de ${profile?.name || fallbackName}`} /></div>
+                    <div className="minecraft-skin-frame">{viewerError ? <span>Vista 3D no disponible</span> : <canvas ref={canvasRef} aria-label={`Avatar 3D de ${profile?.name || fallbackName}`} />}</div>
                     <div className="minecraft-profile-data">
                         <div><span>Estado</span><strong className={profile?.found ? 'minecraft-online' : 'minecraft-missing'}>{profile?.found ? 'Premium on' : 'Premium off'}</strong></div>
                         <div><span>Nombre actual</span><strong>{profile?.found ? profile.name : fallbackName}</strong></div>
                         {profile?.found && <>
                             <div><span>UUID</span><strong className="minecraft-uuid">{profile.uuid}</strong></div>
-                            {activeCape && <div className="minecraft-profile-cape">
+                            {activeCape && SkinViewer && !viewerError && <div className="minecraft-profile-cape">
                                 <span>Capa</span>
-                                <CapeViewer cape={activeCape} profile={profile} />
+                                <CapeViewer SkinViewer={SkinViewer} cape={activeCape} profile={profile} />
                             </div>}
                         </>}
                     </div>

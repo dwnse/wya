@@ -65,15 +65,15 @@ function Profile() {
         }
     }
     if (!id && !isLoggedIn) {
-        return <div className="platform-page"><Header /><main className="platform-main"><div className="page-heading"><div><span className="section-kicker">Identidad / Progreso</span><h1>Tu perfil</h1><p>Inicia sesión para consultar tu recorrido dentro de Community Lou.</p></div></div><Link className="discord-cta" to="/login"><Icon name="user" size={18} /> Iniciar sesión</Link></main></div>
+        return <div className="platform-page"><Header members={miembros} /><main className="platform-main"><div className="page-heading"><div><span className="section-kicker">Identidad / Progreso</span><h1>Tu perfil</h1><p>Inicia sesión para consultar tu recorrido dentro de Community Lou.</p></div></div><Link className="discord-cta" to="/login"><Icon name="user" size={18} /> Iniciar sesión</Link></main></div>
     }
 
     if (loadingMember || (memberId && loadingProgress)) {
-        return <div className="platform-page"><Header /><main className="platform-main"><div className="empty-state">Cargando perfil...</div></main></div>
+        return <div className="platform-page"><Header members={miembros} /><main className="platform-main"><div className="empty-state">Cargando perfil...</div></main></div>
     }
 
     if (!member) {
-        return <div className="platform-page"><Header /><main className="platform-main"><div className="empty-state"><Icon name="user" size={30} /><p>Este jugador todavía no tiene un perfil competitivo.</p></div>{!id && isLoggedIn && <Link className="discord-cta" to="/solicitar-membresia"><Icon name="file" size={18} /> Solicitar membresía</Link>}</main></div>
+        return <div className="platform-page"><Header members={miembros} /><main className="platform-main"><div className="empty-state"><Icon name="user" size={30} /><p>Este jugador todavía no tiene un perfil competitivo.</p></div>{!id && isLoggedIn && <Link className="discord-cta" to="/solicitar-membresia"><Icon name="file" size={18} /> Solicitar membresía</Link>}</main></div>
     }
 
     const currentPoints = progress?.puntos_totales ?? member.puntos_totales ?? 0
@@ -81,7 +81,7 @@ function Profile() {
         ? Math.min(100, Math.round((currentPoints / progress.siguiente_tier_puntos) * 100))
         : 100
 
-    return <div className="platform-page"><Header /><main className="platform-main profile-main">
+    return <div className="platform-page"><Header members={miembros} /><main className="platform-main profile-main">
         <section className="profile-hero">
             <div className="profile-avatar-large">{minecraftAvatar || member.avatar_url ? <img src={minecraftAvatar || member.avatar_url} alt="" /> : <Icon name="user" size={34} />}</div>
             <div className="profile-identity"><span className="section-kicker">Miembro verificado</span><h1>{member.nombre_mostrar}</h1><p>{member.minecraft_username || member.nombre_usuario}</p></div>

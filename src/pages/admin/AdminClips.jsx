@@ -4,7 +4,7 @@ import { crearClipManual } from '../../services/adminService'
 import Loading from '../../components/Loading'
 import ErrorMessage from '../../components/ErrorMessage'
 import { Icon } from '../../components/Icons'
-import { getVideoData } from '../../utils/videoData.js'
+import { getVideoData, safeExternalUrl } from '../../utils/videoData.js'
 import './AdminClips.css'
 
 function AdminClips() {
@@ -167,7 +167,7 @@ function AdminClips() {
                                     {!videoData && (
                                         <div className="no-preview">
                                             <p>Video no previsualizable</p>
-                                            <a href={clip.youtube_url} target="_blank" rel="noopener noreferrer">Ver Enlace</a>
+                                            <a href={safeExternalUrl(clip.youtube_url)} target="_blank" rel="noopener noreferrer">Ver Enlace</a>
                                         </div>
                                     )}
                                 </div>

@@ -337,3 +337,40 @@ textarea::placeholder {
     overflow-x: hidden;
   }
 }
+.section-kicker {
+    color: #f7f3ec;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+}
+
+.discord-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 16px;
+    color: #f7f3ec;
+    border: 1px solid rgba(88, 101, 242, 0.55);
+    background: rgba(88, 101, 242, 0.12);
+    font-size: 0.78rem;
+    font-weight: 800;
+    transition: background 180ms ease, transform 180ms ease;
+}
+
+.discord-cta:hover {
+    color: white;
+    background: rgba(88, 101, 242, 0.24);
+    transform: translateY(-2px);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

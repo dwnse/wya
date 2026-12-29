@@ -20,18 +20,19 @@ export function Reacciones({ tipoContenido, contenidoId, compact = false }) {
     const [loading, setLoading] = useState(false)
 
     useEffect(() => {
+        async function cargarReacciones() {
+            try {
+                const data = await obtenerReacciones(tipoContenido, contenidoId, user?.id)
+                setConteo(data.conteo)
+                setMisReacciones(data.misReacciones)
+            } catch (error) {
+                console.error('Error cargando reacciones:', error)
+            }
+        }
         cargarReacciones()
     }, [tipoContenido, contenidoId, user?.id])
 
-    async function cargarReacciones() {
-        try {
-            const data = await obtenerReacciones(tipoContenido, contenidoId, user?.id)
-            setConteo(data.conteo)
-            setMisReacciones(data.misReacciones)
-        } catch (error) {
-            console.error('Error cargando reacciones:', error)
-        }
-    }
+
 
     async function handleToggle(emoji) {
         if (!isLoggedIn || loading) return
@@ -109,21 +110,22 @@ export function Comentarios({ tipoContenido, contenidoId }) {
 
     useEffect(() => {
         if (mostrar) {
-            cargarComentarios()
+            async function cargarComentarios() {
+            try {
+                setLoading(true)
+                const data = await obtenerComentarios(tipoContenido, contenidoId)
+                setComentarios(data || [])
+            } catch (error) {
+                console.error('Error cargando comentarios:', error)
+            } finally {
+                setLoading(false)
+            }
+        }
+        cargarComentarios()
         }
     }, [mostrar, tipoContenido, contenidoId])
 
-    async function cargarComentarios() {
-        try {
-            setLoading(true)
-            const data = await obtenerComentarios(tipoContenido, contenidoId)
-            setComentarios(data || [])
-        } catch (error) {
-            console.error('Error cargando comentarios:', error)
-        } finally {
-            setLoading(false)
-        }
-    }
+
 
     async function handleSubmit(e) {
         e.preventDefault()

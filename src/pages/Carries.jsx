@@ -1,3 +1,4 @@
+import { safeExternalUrl } from '../utils/videoData.js'
 import { useEffect, useState, useMemo } from 'react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
@@ -164,7 +165,7 @@ function Carries() {
                                     {carry.miembros?.enlaces_sociales_miembro?.map((enlace, i) => (
                                         <a
                                             key={i}
-                                            href={enlace.url_perfil}
+                                            href={safeExternalUrl(enlace.url_perfil)}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="social-btn"

@@ -8,7 +8,7 @@ import { InteraccionesPanel } from '../components/Interacciones.jsx'
 import { useClipsAgrupados, useMisClips } from '../hooks/useSupabase.js'
 import { useUserAuth } from '../context/UserAuthContext'
 import { crearClip } from '../services/supabaseService'
-import { getVideoData } from '../utils/videoData.js'
+import { getVideoData, safeExternalUrl } from '../utils/videoData.js'
 import './Clips.css'
 
 function Clips() {
@@ -224,7 +224,7 @@ function Clips() {
                                                 <div className="clip-placeholder">
                                                     <Icon name="video" size={48} />
                                                     <p>Formato no compatible</p>
-                                                    <a href={clip.youtube_url} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
+                                                    <a href={safeExternalUrl(clip.youtube_url)} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
                                                         Ver enlace original
                                                     </a>
                                                 </div>

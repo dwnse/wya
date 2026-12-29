@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react'
 import { getCurrentUser, onAuthStateChange, logout } from '../services/adminService'
 
 const AuthContext = createContext(null)
@@ -8,40 +8,44 @@ export function AuthProvider({ children }) {
     const [admin, setAdmin] = useState(null)
     const [loading, setLoading] = useState(true)
 
-    useEffect(() => {
-        checkUser()
-        const { data: { subscription } } = onAuthStateChange(async (event) => {
-            if (event === 'SIGNED_IN') {
-                await checkUser()
-            } else if (event === 'SIGNED_OUT') {
-                setUser(null)
-                setAdmin(null)
-            }
-        })
-
-        return () => {
-            subscription?.unsubscribe()
-        }
-    }, [])
-
-    async function checkUser() {
+    const requests = useRef({ revision: 0 }).current
+    const checkUser = useCallback(async () => {
+        const current = ++requests.revision
         try {
             const result = await getCurrentUser()
-            if (result) {
-                setUser(result.user)
-                setAdmin(result.admin)
-            } else {
-                setUser(null)
-                setAdmin(null)
-            }
-        } catch (error) {
-            console.error('Error checking user:', error)
+            if (requests.revision !== current) return
+            setUser(result?.user ?? null)
+            setAdmin(result?.admin ?? null)
+        } catch {
+            if (requests.revision !== current) return
             setUser(null)
             setAdmin(null)
         } finally {
-            setLoading(false)
+            if (requests.revision === current) setLoading(false)
         }
-    }
+    }, [requests])
+
+    useEffect(() => {
+        checkUser()
+        let timer
+        const { data: { subscription } } = onAuthStateChange(event => {
+            if (event === 'SIGNED_IN') {
+                clearTimeout(timer)
+                timer = window.setTimeout(checkUser, 0)
+            } else if (event === 'SIGNED_OUT') {
+                clearTimeout(timer)
+                requests.revision++
+                setUser(null)
+                setAdmin(null)
+                setLoading(false)
+            }
+        })
+        return () => {
+            clearTimeout(timer)
+            requests.revision++
+            subscription.unsubscribe()
+        }
+    }, [checkUser, requests])
 
     async function handleLogout() {
         try {

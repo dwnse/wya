@@ -3,77 +3,67 @@ import { supabase } from '../supabaseClient'
 
 const UserAuthContext = createContext({})
 
+async function getAuthHeaders(accessToken) {
+    const token = accessToken || (await supabase.auth.getSession()).data.session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY
+    return {
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+    }
+}
+
+async function loadUserProfile(authUserId, accessToken) {
+    try {
+        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+        const headers = await getAuthHeaders(accessToken)
+        let response = await fetch(`${supabaseUrl}/rest/v1/usuarios?select=*,roles(nombre,color)&auth_user_id=eq.${authUserId}&estado=eq.activo&limit=1`, { headers })
+        if (response.status === 401) {
+            const { data: { session } } = await supabase.auth.refreshSession()
+            if (session?.access_token) response = await fetch(`${supabaseUrl}/rest/v1/usuarios?select=*,roles(nombre,color)&auth_user_id=eq.${authUserId}&estado=eq.activo&limit=1`, { headers: { ...headers, Authorization: `Bearer ${session.access_token}` } })
+        }
+        if (!response.ok) throw new Error(`Error loading profile: ${response.status}`)
+        const users = await response.json()
+        const userData = users?.[0]
+        if (userData?.roles) {
+            userData.rol = userData.roles.nombre
+            userData.rol_color = userData.roles.color
+        }
+        return userData || null
+    } catch (error) {
+        return { id: 'temp_' + authUserId, auth_user_id: authUserId, nombre: 'Usuario', email: '' }
+    }
+}
+
 export function UserAuthProvider({ children }) {
     const [user, setUser] = useState(null)
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        checkUser()
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(
-            (event, session) => {
-                if (session?.user) {
-                    setLoading(true)
-                    window.setTimeout(async () => {
-                        try {
-                            await loadUserProfile(session.user.id, session.access_token)
-                        } finally {
-                            setLoading(false)
-                        }
-                    }, 0)
-                } else if (event === 'SIGNED_OUT') {
-                    setUser(null)
+        let revision = 0
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+            const current = ++revision
+            if (!session?.user) {
+                setUser(null)
+                setLoading(false)
+                return
+            }
+
+            setLoading(true)
+            window.setTimeout(async () => {
+                if (revision !== current) return
+                const profile = await loadUserProfile(session.user.id, session.access_token)
+                if (revision === current) {
+                    setUser(profile)
                     setLoading(false)
                 }
-            }
-        )
-        return () => subscription.unsubscribe()
+            }, 0)
+        })
+        return () => {
+            revision++
+            subscription.unsubscribe()
+        }
     }, [])
-
-    async function checkUser() {
-        try {
-            const { data: { session } } = await supabase.auth.getSession()
-            if (session?.user) await loadUserProfile(session.user.id)
-            else setUser(null)
-        } catch (error) {
-            console.error('Error checking user:', error)
-            setUser(null)
-        } finally {
-            setLoading(false)
-        }
-    }
-
-    async function getAuthHeaders(accessToken) {
-        const token = accessToken || (await supabase.auth.getSession()).data.session?.access_token || import.meta.env.VITE_SUPABASE_ANON_KEY
-        return {
-            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-        }
-    }
-
-    async function loadUserProfile(authUserId, accessToken) {
-        try {
-            const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-            const headers = await getAuthHeaders(accessToken)
-            let response = await fetch(`${supabaseUrl}/rest/v1/usuarios?select=*,roles(nombre,color)&auth_user_id=eq.${authUserId}&estado=eq.activo&limit=1`, { headers })
-            if (response.status === 401) {
-                const { data: { session } } = await supabase.auth.refreshSession()
-                if (session?.access_token) response = await fetch(`${supabaseUrl}/rest/v1/usuarios?select=*,roles(nombre,color)&auth_user_id=eq.${authUserId}&estado=eq.activo&limit=1`, { headers: { ...headers, Authorization: `Bearer ${session.access_token}` } })
-            }
-            if (!response.ok) throw new Error(`Error loading profile: ${response.status}`)
-            const users = await response.json()
-            const userData = users?.[0]
-            if (userData?.roles) {
-                userData.rol = userData.roles.nombre
-                userData.rol_color = userData.roles.color
-            }
-            setUser(userData || null)
-        } catch (error) {
-            console.error('Error loading user profile:', error)
-            setUser({ id: 'temp_' + authUserId, auth_user_id: authUserId, nombre: 'Usuario', email: '' })
-        }
-    }
 
     async function register(email, password) {
         email = email.trim().toLowerCase()
@@ -96,7 +86,6 @@ export function UserAuthProvider({ children }) {
 
     async function login(email, password) {
         email = email.trim().toLowerCase()
-        console.log('[UserAuthContext] Intentando login REST...', email)
         const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
         const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -116,7 +105,6 @@ export function UserAuthProvider({ children }) {
             const authData = await authResponse.json()
 
             if (!authResponse.ok) {
-                console.error('[UserAuthContext] Auth error REST:', authData)
                 const authMessage = authData.error_description || authData.msg || 'Error al iniciar sesión'
                 if (authMessage.toLowerCase().includes('email not confirmed')) {
                     throw new Error('Tu email todavía no está confirmado. Revisa tu bandeja de entrada o solicita otro correo de confirmación.')
@@ -124,25 +112,12 @@ export function UserAuthProvider({ children }) {
                 throw new Error(authMessage)
             }
 
-            console.log('[UserAuthContext] REST Login éxito')
             if (authData.access_token) {
-                await supabase.auth.setSession({
+                const { error } = await supabase.auth.setSession({
                     access_token: authData.access_token,
                     refresh_token: authData.refresh_token
                 })
-                try {
-                    const projectRef = import.meta.env.VITE_SUPABASE_URL.match(/\/\/([^.]+)\./)?.[1]
-                    if (projectRef) {
-                        const key = `sb-${projectRef}-auth-token`
-                        localStorage.setItem(key, JSON.stringify({
-                            access_token: authData.access_token,
-                            refresh_token: authData.refresh_token,
-                            user: authData.user,
-                            expires_at: Math.floor(Date.now() / 1000) + (authData.expires_in || 3600),
-                            token_type: 'bearer'
-                        }))
-                    }
-                } catch (e) { }
+                if (error) throw error
             }
 
             if (authData.user && authData.access_token) {
@@ -159,9 +134,8 @@ export function UserAuthProvider({ children }) {
                         { headers }
                     )
 
+                    if (!response.ok) throw new Error('Error al consultar el perfil')
                     let users = await response.json()
-                    if (!users?.length) {
-                    }
                     if (!users?.length) {
                         const metaName = authData.user.user_metadata?.nombre || authData.user.user_metadata?.name
                         const finalName = metaName || email.split('@')[0]
@@ -205,7 +179,6 @@ export function UserAuthProvider({ children }) {
                         return userData
                     }
                 } catch (err) {
-                    console.error('[UserAuthContext] Error en flujo de perfil:', err)
                 }
                 const fallbackUser = {
                     id: 'temp_' + authData.user.id,
@@ -220,7 +193,6 @@ export function UserAuthProvider({ children }) {
 
             return null
         } catch (e) {
-            console.error('[UserAuthContext] Error en login:', e)
             throw e
         }
     }
@@ -244,17 +216,8 @@ export function UserAuthProvider({ children }) {
     }
 
     async function logout() {
-        try {
-            const projectRef = import.meta.env.VITE_SUPABASE_URL.match(/\/\/([^.]+)\./)?.[1]
-            if (projectRef) {
-                localStorage.removeItem(`sb-${projectRef}-auth-token`)
-            }
-        } catch (e) { }
-
-        try {
-            supabase.auth.signOut().then(() => { }).catch(() => { })
-        } catch (e) { }
-
+        const { error } = await supabase.auth.signOut()
+        if (error) throw error
         setUser(null)
     }
 

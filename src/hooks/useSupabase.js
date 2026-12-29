@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import {
     obtenerMiembros,
     obtenerClips,
@@ -8,21 +8,32 @@ import {
     obtenerMiembrosTier,
     obtenerEstadisticasClan,
     obtenerPuntosPorCategoria,
-    obtenerProgresoMiembro
-    , obtenerActividadMiembro
+    obtenerProgresoMiembro,
+    obtenerActividadMiembro,
+    contarClips
 } from '../services/supabaseService'
-function useSupabaseQuery(queryFn, deps = []) {
+function useSupabaseQuery(queryFn, id, enabled = true) {
     const [data, setData] = useState(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
 
+    const [revision, setRevision] = useState(0)
+    const refetch = useCallback(() => setRevision(value => value + 1), [])
+
     useEffect(() => {
+        if (!enabled) {
+            setData(null)
+            setLoading(false)
+            setError(null)
+            return
+        }
         let isMounted = true
 
         async function fetchData() {
             try {
                 setLoading(true)
-                const result = await queryFn()
+                setError(null)
+                const result = await queryFn(id)
                 if (isMounted) {
                     setData(result)
                     setError(null)
@@ -38,21 +49,23 @@ function useSupabaseQuery(queryFn, deps = []) {
             }
         }
 
-        fetchData()
+        queueMicrotask(() => {
+            if (isMounted) fetchData()
+        })
 
         return () => {
             isMounted = false
         }
-    }, deps)
+    }, [queryFn, id, enabled, revision])
 
-    return { data, loading, error, refetch: () => queryFn().then(setData) }
+    return { data, loading, error, refetch }
 }
 export function useMiembros() {
     return useSupabaseQuery(obtenerMiembros)
 }
 
-export function useMiembrosTier() {
-    return useSupabaseQuery(obtenerMiembrosTier)
+export function useMiembrosTier(enabled = true) {
+    return useSupabaseQuery(obtenerMiembrosTier, undefined, enabled)
 }
 
 export function useEstadisticasClan() {
@@ -60,15 +73,19 @@ export function useEstadisticasClan() {
 }
 
 export function usePuntosPorCategoria(miembroId) {
-    return useSupabaseQuery(() => miembroId ? obtenerPuntosPorCategoria(miembroId) : Promise.resolve([]), [miembroId])
+    return useSupabaseQuery(obtenerPuntosPorCategoria, miembroId, Boolean(miembroId))
 }
 
 export function useProgresoMiembro(miembroId) {
-    return useSupabaseQuery(() => miembroId ? obtenerProgresoMiembro(miembroId) : Promise.resolve(null), [miembroId])
+    return useSupabaseQuery(obtenerProgresoMiembro, miembroId, Boolean(miembroId))
 }
 
 export function useActividadMiembro(miembroId) {
-    return useSupabaseQuery(() => miembroId ? obtenerActividadMiembro(miembroId) : Promise.resolve([]), [miembroId])
+    return useSupabaseQuery(obtenerActividadMiembro, miembroId, Boolean(miembroId))
+}
+
+export function useConteoClips(enabled) {
+    return useSupabaseQuery(contarClips, undefined, enabled)
 }
 
 export function useClips() {
@@ -84,10 +101,10 @@ export function useCarries() {
 }
 
 export function useMisClips(usuarioId) {
-    return useSupabaseQuery(() => usuarioId ? obtenerMisClips(usuarioId) : Promise.resolve([]), [usuarioId])
+    return useSupabaseQuery(obtenerMisClips, usuarioId, Boolean(usuarioId))
 }
 export function useClipsAgrupados() {
-    const { data: clips, loading, error } = useClips()
+    const { data: clips, loading, error, refetch } = useClips()
 
     const clipsAgrupados = clips?.reduce((acc, clip) => {
         const miembroId = clip.miembros?.id || 'sin-miembro'
@@ -106,6 +123,7 @@ export function useClipsAgrupados() {
     return {
         data: clipsAgrupados ? Object.values(clipsAgrupados) : null,
         loading,
-        error
+        error,
+        refetch
     }
 }

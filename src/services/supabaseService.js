@@ -27,7 +27,7 @@ export async function obtenerMiembros() {
 
 export async function obtenerMiembroPorId(id) {
   const data = await fetchSupabase('miembros',
-    `select=*,roles_miembro(roles(nombre,color)),enlaces_sociales_miembro(url_perfil,es_principal,plataformas_sociales(nombre,icono_url))&id=eq.${id}&estado=eq.activo&limit=1`
+    `select=*,roles_miembro(roles(nombre,color)),enlaces_sociales_miembro(url_perfil,es_principal,plataformas_sociales(nombre,icono_url))&id=eq.${encodeURIComponent(id)}&estado=eq.activo&limit=1`
   )
   return data?.[0] || null
 }
@@ -106,6 +106,15 @@ export async function obtenerActividadMiembro(miembroId) {
     `select=*&miembro_id=eq.${encodeURIComponent(miembroId)}&order=creado_en.desc&limit=8`
   )
 }
+export async function contarClips() {
+  const { count, error } = await supabase
+    .from('clips')
+    .select('id', { count: 'exact', head: true })
+    .in('estado', ['aprobado', 'activo'])
+  if (error) throw error
+  return count
+}
+
 export async function obtenerClips() {
   const data = await fetchSupabase('clips',
     'select=*,miembros(id,nombre_mostrar,avatar_url),categorias_clips(nombre,slug)&estado=in.(aprobado,activo)&order=creado_en.desc'
@@ -115,7 +124,7 @@ export async function obtenerClips() {
 
 export async function obtenerClipsPorMiembro(miembroId) {
   const data = await fetchSupabase('clips',
-    `select=*,categorias_clips(nombre,slug)&miembro_id=eq.${miembroId}&estado=in.(aprobado,activo)&order=creado_en.desc`
+    `select=*,categorias_clips(nombre,slug)&miembro_id=eq.${encodeURIComponent(miembroId)}&estado=in.(aprobado,activo)&order=creado_en.desc`
   )
   return data
 }
@@ -268,7 +277,7 @@ export async function crearClip(clip) {
 
 export async function obtenerMisClips(usuarioId) {
   return await fetchSupabaseAuthenticated('GET', 'clips', null,
-    `select=*,categorias_clips(nombre,slug)&usuario_id=eq.${usuarioId}&order=creado_en.desc`
+    `select=*,categorias_clips(nombre,slug)&usuario_id=eq.${encodeURIComponent(usuarioId)}&order=creado_en.desc`
   )
 }
 
@@ -288,7 +297,7 @@ export async function actualizarEstadoClip(clipId, nuevoEstado) {
   if (!['aprobado', 'rechazado', 'pendiente', 'eliminado'].includes(nuevoEstado)) {
     throw new Error('Estado inválido')
   }
-  return await fetchSupabaseAuthenticated('PATCH', 'clips', { estado: nuevoEstado }, `id=eq.${clipId}`)
+  return await fetchSupabaseAuthenticated('PATCH', 'clips', { estado: nuevoEstado }, `id=eq.${encodeURIComponent(clipId)}`)
 }
 export async function obtenerCarries() {
   const data = await fetchSupabase('carries',
@@ -308,23 +317,11 @@ export async function obtenerRoles() {
   )
   return data
 }
-function getAuthToken() {
-  try {
-    const projectRef = import.meta.env.VITE_SUPABASE_URL.match(/\/\/([^.]+)\./)?.[1]
-    if (!projectRef) return null
-
-    const key = `sb-${projectRef}-auth-token`
-    const sessionStr = localStorage.getItem(key)
-    if (!sessionStr) return null
-
-    const session = JSON.parse(sessionStr)
-    return session.access_token
-  } catch (error) {
-    return null
-  }
-}
 async function fetchSupabaseAuthenticated(method, table, body = null, query = '') {
-  const token = getAuthToken()
+  const { data: { session }, error } = await supabase.auth.getSession()
+  if (error) throw error
+  const token = session?.access_token
+  if (!token && method !== 'GET') throw new Error('Inicia sesión para continuar')
   const headers = {
     'apikey': supabaseKey,
     'Authorization': `Bearer ${token || supabaseKey}`,
@@ -356,7 +353,7 @@ async function fetchSupabaseAuthenticated(method, table, body = null, query = ''
 
 export async function obtenerReacciones(tipoContenido, contenidoId, usuarioId = null) {
   const data = await fetchSupabase('reacciones',
-    `select=emoji,usuario_id&tipo_contenido=eq.${tipoContenido}&contenido_id=eq.${contenidoId}`
+    `select=emoji,usuario_id&tipo_contenido=eq.${encodeURIComponent(tipoContenido)}&contenido_id=eq.${encodeURIComponent(contenidoId)}`
   )
 
   const conteo = {}
@@ -375,7 +372,7 @@ export async function obtenerReacciones(tipoContenido, contenidoId, usuarioId = 
 export async function toggleReaccion(tipoContenido, contenidoId, emoji, usuarioId) {
   if (!usuarioId) throw new Error('Usuario no autenticado')
   const existentes = await fetchSupabaseAuthenticated('GET', 'reacciones', null,
-    `select=id&tipo_contenido=eq.${tipoContenido}&contenido_id=eq.${contenidoId}&emoji=eq.${encodeURIComponent(emoji)}&usuario_id=eq.${usuarioId}`
+    `select=id&tipo_contenido=eq.${encodeURIComponent(tipoContenido)}&contenido_id=eq.${encodeURIComponent(contenidoId)}&emoji=eq.${encodeURIComponent(emoji)}&usuario_id=eq.${encodeURIComponent(usuarioId)}`
   )
 
   if (existentes?.length > 0) {
@@ -394,7 +391,7 @@ export async function toggleReaccion(tipoContenido, contenidoId, emoji, usuarioI
 
 export async function obtenerComentarios(tipoContenido, contenidoId) {
   const data = await fetchSupabase('comentarios',
-    `select=*,usuarios!comentarios_usuario_id_fkey(nombre,avatar_url)&tipo_contenido=eq.${tipoContenido}&contenido_id=eq.${contenidoId}&estado=eq.activo&order=creado_en.desc`
+    `select=*,usuarios!comentarios_usuario_id_fkey(nombre,avatar_url)&tipo_contenido=eq.${encodeURIComponent(tipoContenido)}&contenido_id=eq.${encodeURIComponent(contenidoId)}&estado=eq.activo&order=creado_en.desc`
   )
   return data
 }
@@ -416,12 +413,12 @@ export async function crearComentario(tipoContenido, contenidoId, autor, conteni
 
 export async function obtenerConteoComentarios(tipoContenido, contenidoId) {
   const data = await fetchSupabase('comentarios',
-    `select=id&tipo_contenido=eq.${tipoContenido}&contenido_id=eq.${contenidoId}&estado=eq.activo`
+    `select=id&tipo_contenido=eq.${encodeURIComponent(tipoContenido)}&contenido_id=eq.${encodeURIComponent(contenidoId)}&estado=eq.activo`
   )
   return data?.length || 0
 }
 
 export async function eliminarComentarioPublico(id, usuarioId) {
   if (!usuarioId) throw new Error('Usuario no autenticado')
-  await fetchSupabaseAuthenticated('DELETE', 'comentarios', null, `id=eq.${id}`)
+  await fetchSupabaseAuthenticated('DELETE', 'comentarios', null, `id=eq.${encodeURIComponent(id)}`)
 }
