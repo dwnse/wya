@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import ErrorMessage from '../../components/ErrorMessage.jsx'
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components/Icons'
 import {
@@ -20,6 +22,7 @@ function Dashboard() {
     const [requestBreakdown, setRequestBreakdown] = useState([])
     const [communityBreakdown, setCommunityBreakdown] = useState([])
     const [allianceBreakdown, setAllianceBreakdown] = useState([])
+    const [failed, setFailed] = useState(false)
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
@@ -27,6 +30,8 @@ function Dashboard() {
     }, [])
 
     async function loadStats() {
+        setLoading(true)
+        setFailed(false)
         try {
             const [summary, carries, solicitudes, clips, communities, alliances] = await Promise.all([
                 obtenerEstadisticasClan(),
@@ -39,7 +44,7 @@ function Dashboard() {
 
             setStats({
                 miembros: summary?.miembros_activos || 0,
-                clips: clips?.length || summary?.clips_publicados || 0,
+                clips: summary?.clips_publicados ?? clips?.length ?? 0,
                 carries: carries?.length || 0,
                 solicitudes: solicitudes?.filter(item => item.estado === 'pendiente').length || 0,
                 comunidades: communities?.length || 0,
@@ -48,8 +53,8 @@ function Dashboard() {
             setRequestBreakdown(['pendiente', 'aprobada', 'rechazada'].map(status => ({ label: status, value: solicitudes?.filter(item => item.estado === status).length || 0 })))
             setCommunityBreakdown((communities || []).slice(0, 5).map(community => ({ label: community.nombre, value: community.miembros_total || 0 })))
             setAllianceBreakdown((alliances || []).slice(0, 5).map(item => ({ label: `${item.alianzas?.comunidades_a?.nombre || ''} + ${item.alianzas?.comunidades_b?.nombre || ''}`, value: item.puntos || 0 })))
-        } catch (error) {
-            console.error('Error loading stats:', error)
+        } catch {
+            setFailed(true)
         } finally {
             setLoading(false)
         }
@@ -71,6 +76,7 @@ function Dashboard() {
                 <p>Bienvenido al panel de administración de Community Lou</p>
             </div>
 
+            {failed && <ErrorMessage message="No se pudieron cargar las estadísticas." onRetry={loadStats} />}
             <div className="stats-grid">
                 {cards.map(card => (
                     <div key={card.label} className="stat-card">
@@ -79,7 +85,7 @@ function Dashboard() {
                         </div>
                         <div className="stat-info">
                             <span className="stat-value">
-                                {loading ? '-' : card.value}
+                                {loading || failed ? '—' : card.value}
                             </span>
                             <span className="stat-label">{card.label}</span>
                         </div>
@@ -90,22 +96,22 @@ function Dashboard() {
             <div className="quick-actions">
                 <h2>Acciones Rápidas</h2>
                 <div className="actions-grid">
-                    <a href="/admin/miembros" className="action-card">
+                    <Link to="/admin/miembros" className="action-card">
                         <Icon name="user" size={24} />
                         <span>Agregar Miembro</span>
-                    </a>
-                    <a href="/admin/clips" className="action-card">
+                    </Link>
+                    <Link to="/admin/clips" className="action-card">
                         <Icon name="video" size={24} />
                         <span>Subir Clip</span>
-                    </a>
-                    <a href="/admin/puntos" className="action-card">
+                    </Link>
+                    <Link to="/admin/puntos" className="action-card">
                         <Icon name="target" size={24} />
                         <span>Asignar Puntos</span>
-                    </a>
-                    <a href={`${import.meta.env.BASE_URL}#/admin/solicitudes`} className="action-card">
+                    </Link>
+                    <Link to="/admin/solicitudes" className="action-card">
                         <Icon name="file" size={24} />
                         <span>Revisar Solicitudes</span>
-                    </a>
+                    </Link>
                 </div>
             </div>
 

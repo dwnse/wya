@@ -22,6 +22,9 @@ function TierList() {
         ? a.nombre_mostrar.localeCompare(b.nombre_mostrar)
         : (b.puntos_totales || 0) - (a.puntos_totales || 0)), [miembros, search, sort])
 
+    const extraTiers = [...new Set(players.map(player => player.tier_nombre)
+        .filter(tier => tier && !tierOrder.includes(tier)))]
+
     useEffect(() => {
         let active = true
         const membersWithoutAvatar = (miembros || []).filter(member => !member.avatar_url)
@@ -67,10 +70,13 @@ function TierList() {
                     <div className="empty-state" role="alert">
                         No se pudo cargar el ranking. <button className="discord-cta" onClick={refetch}>Reintentar</button>
                     </div>
-                ) : !players.length ? <div className="empty-state">No hay jugadores que coincidan.</div> : <div className="tier-list">
-                    {tierOrder.map(tier => {
+                ) : !players.length ? <div className="empty-state">
+                    {search ? 'No hay jugadores que coincidan.' : 'Todavía no hay jugadores en el ranking.'}
+                    {search && <button className="discord-cta" onClick={() => setSearch('')}>Borrar búsqueda</button>}
+                </div> : <div className="tier-list">
+                    {[...tierOrder, ...extraTiers].map(tier => {
                         const tierPlayers = players.filter(player => (player.tier_nombre || 'Tier I') === tier)
-                        return <section className="tier-group" key={tier}><div className="tier-title"><span>{tier}</span><small>{tierPlayers.length} jugadores</small></div>{tierPlayers.length ? tierPlayers.map((player, index) => <Link className="player-row" to={`/profile/${player.miembro_id}`} key={player.miembro_id}><span className="player-position">{String(index + 1).padStart(2, '0')}</span><span className="player-avatar">{(player.avatar_url || minecraftAvatars[player.miembro_id]) ? <img src={player.avatar_url || minecraftAvatars[player.miembro_id]} loading="lazy" alt="" /> : <Icon name="user" size={18} />}</span><span className="player-identity"><strong>{player.nombre_mostrar}</strong><small>{player.minecraft_username || player.nombre_usuario}</small><span className="player-tags">{(memberTags[player.miembro_id] || []).map(tag => <em key={tag.id} style={{ borderColor: tag.color || 'var(--color-primary)' }}>{tag.nombre}</em>)}</span></span><span className="player-specialty">{player.categoria_principal || 'Clan member'}</span><strong className="player-points">{(player.puntos_totales || 0).toLocaleString('es-ES')} <small>PTS</small></strong><Icon name="chevronRight" size={17} /></Link>) : <div className="tier-empty">Aún no hay miembros clasificados aquí.</div>}</section>
+                        return <section className="tier-group" key={tier}><div className="tier-title"><span>{tier}</span><small>{tierPlayers.length} jugadores</small></div>{tierPlayers.length ? tierPlayers.map((player, index) => <Link className="player-row" to={`/profile/${player.miembro_id}`} key={player.miembro_id}><span className="player-position">{String(index + 1).padStart(2, '0')}</span><span className="player-avatar">{(player.avatar_url || minecraftAvatars[player.miembro_id]) ? <img src={player.avatar_url || minecraftAvatars[player.miembro_id]} loading="lazy" alt="" /> : <Icon name="user" size={18} />}</span><span className="player-identity"><strong>{player.nombre_mostrar}</strong><small>{player.minecraft_username || player.nombre_usuario}</small><span className="player-tags">{(memberTags[player.miembro_id] || []).map(tag => <em key={tag.id} style={{ borderColor: tag.color || 'var(--color-primary)' }}>{tag.nombre}</em>)}</span></span><span className="player-specialty">{player.categoria_principal || 'Miembro del clan'}</span><strong className="player-points">{(player.puntos_totales || 0).toLocaleString('es-ES')} <small>PTS</small></strong><Icon name="chevronRight" size={17} /></Link>) : <div className="tier-empty">Aún no hay miembros clasificados aquí.</div>}</section>
                     })}
                 </div>}
             </main>

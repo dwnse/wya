@@ -50,23 +50,24 @@ function Carries() {
                     <p className="page-subtitle">Jugadores destacados de todas las comunidades</p>
                 </div>
 
-                {}
                 <div className="filters-bar">
                     <div className="filter-search">
                         <Icon name="star" size={18} />
                         <input
                             type="text"
+                            aria-label="Buscar jugador"
                             placeholder="Buscar jugador..."
                             value={busqueda}
                             onChange={(e) => setBusqueda(e.target.value)}
                         />
                         {busqueda && (
-                            <button className="clear-search" onClick={() => setBusqueda('')}>
+                            <button aria-label="Borrar búsqueda" className="clear-search" onClick={() => setBusqueda('')}>
                                 <Icon name="close" size={16} />
                             </button>
                         )}
                     </div>
                     <select
+                        aria-label="Filtrar por destacados"
                         className="filter-select"
                         value={filtroDestacado}
                         onChange={(e) => setFiltroDestacado(e.target.value)}

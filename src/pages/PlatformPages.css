@@ -170,3 +170,6 @@
 .request-rejected, .request-error { color: #f87171; }
 .member-request-panel .discord-cta { position: static; justify-self: start; margin-top: 6px; cursor: pointer; }
 .member-request-panel .discord-cta:disabled { cursor: not-allowed; opacity: .45; }
+
+.public-event-date time { display: grid; gap: 4px; }
+.page-heading h1 { overflow-wrap: anywhere; }

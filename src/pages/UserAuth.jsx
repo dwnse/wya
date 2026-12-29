@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useUserAuth } from '../context/UserAuthContext'
 import { Icon } from '../components/Icons.jsx'
@@ -20,6 +20,12 @@ function UserAuth() {
     const location = useLocation()
 
     const from = location.state?.from || '/'
+
+    useEffect(() => {
+        if (!cooldown) return
+        const timer = window.setTimeout(() => setCooldown(value => Math.max(0, value - 1)), 1000)
+        return () => window.clearTimeout(timer)
+    }, [cooldown])
 
     const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     const PASSWORD_REGEX = /^(?=.*\p{L})(?=.*\p{N}).{8,}$/u
@@ -62,15 +68,6 @@ function UserAuth() {
             setError(err.message || 'Error de autenticación')
             if (err.code === 'RATE_LIMITED') {
                 setCooldown(err.retryAfter || 45)
-                const cooldownTimer = window.setInterval(() => {
-                    setCooldown(previous => {
-                        if (previous <= 1) {
-                            window.clearInterval(cooldownTimer)
-                            return 0
-                        }
-                        return previous - 1
-                    })
-                }, 1000)
             }
         } finally {
             setLoading(false)
@@ -121,9 +118,10 @@ function UserAuth() {
 
                     <form onSubmit={handleSubmit} className="auth-form">
                         <div className="form-group">
-                            <label>Email</label>
+                            <label htmlFor="email">Email</label>
                             <input
                                 type="email"
+                                id="email" autoComplete="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 placeholder="tu@email.com"
@@ -132,9 +130,10 @@ function UserAuth() {
                         </div>
 
                         <div className="form-group">
-                            <label>Contraseña</label>
+                            <label htmlFor="password">Contraseña</label>
                             <input
                                 type="password"
+                                id="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder={mode === 'register' ? "Min. 8 caracteres" : "••••••••"}
@@ -145,10 +144,11 @@ function UserAuth() {
 
                         {mode === 'register' && (
                             <div className="form-group">
-                                <label>Confirmar Contraseña</label>
+                                <label htmlFor="confirmPassword">Confirmar Contraseña</label>
                                 <input
                                     type="password"
-                                    value={confirmPassword}
+                                    id="confirmPassword" autoComplete="new-password"
+                                value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     placeholder="Repite tu contraseña"
                                     required
@@ -157,7 +157,7 @@ function UserAuth() {
                         )}
 
                         {error && (
-                            <div className="auth-error">
+                            <div className="auth-error" role="alert">
                                 <Icon name="warning" size={16} />
                                 <span>{error}</span>
                             </div>
@@ -170,7 +170,7 @@ function UserAuth() {
                         )}
 
                         {success && (
-                            <div className="auth-success">
+                            <div className="auth-success" role="status">
                                 <Icon name="star" size={16} />
                                 {success}
                             </div>

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import Loading from './components/Loading'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Link } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { UserAuthProvider } from './context/UserAuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -75,6 +75,12 @@ function App() {
                             <Route path="votos" element={<AdminCommunity section="votos" />} />
                             <Route path="discord" element={<AdminCommunity section="discord" />} />
                         </Route>
+                        <Route path="*" element={
+                            <main className="empty-state">
+                                <h1>Página no encontrada</h1>
+                                <Link to="/">Volver al inicio</Link>
+                            </main>
+                        } />
                     </Routes>
                 </Suspense>
             </UserAuthProvider>

@@ -12,54 +12,38 @@ import {
     obtenerActividadMiembro,
     contarClips
 } from '../services/supabaseService'
-function useSupabaseQuery(queryFn, id, enabled = true) {
-    const [data, setData] = useState(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState(null)
-
+export function useSupabaseQuery(queryFn, id, enabled = true) {
+    const [result, setResult] = useState(null)
     const [revision, setRevision] = useState(0)
     const refetch = useCallback(() => setRevision(value => value + 1), [])
 
     useEffect(() => {
         if (!enabled) {
-            setData(null)
-            setLoading(false)
-            setError(null)
+            setResult(null)
             return
         }
-        let isMounted = true
-
-        async function fetchData() {
+        let active = true
+        queueMicrotask(async () => {
+            if (!active) return
             try {
-                setLoading(true)
-                setError(null)
-                const result = await queryFn(id)
-                if (isMounted) {
-                    setData(result)
-                    setError(null)
-                }
+                const data = await queryFn(id)
+                if (active) setResult({ id, revision, data, error: null })
             } catch (err) {
-                if (isMounted) {
-                    setError(err.message)
-                }
-            } finally {
-                if (isMounted) {
-                    setLoading(false)
-                }
+                if (active) setResult({ id, revision, data: null, error: err?.message || 'No se pudieron cargar los datos.' })
             }
-        }
-
-        queueMicrotask(() => {
-            if (isMounted) fetchData()
         })
-
-        return () => {
-            isMounted = false
-        }
+        return () => { active = false }
     }, [queryFn, id, enabled, revision])
 
-    return { data, loading, error, refetch }
+    const current = enabled && result !== null && result.id === id && result.revision === revision
+    return {
+        data: current ? result.data : null,
+        loading: enabled && !current,
+        error: current ? result.error : null,
+        refetch
+    }
 }
+
 export function useMiembros() {
     return useSupabaseQuery(obtenerMiembros)
 }

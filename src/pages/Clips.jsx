@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import Header from '../components/Header.jsx'
 import Footer from '../components/Footer.jsx'
 import Loading from '../components/Loading.jsx'
@@ -14,11 +14,12 @@ import './Clips.css'
 function Clips() {
     const { user } = useUserAuth()
     const { data: clipsAgrupados, loading, error, refetch } = useClipsAgrupados()
-    const { data: misClips, loading: loadingMisClips, refetch: refetchMisClips } = useMisClips(user?.id)
+    const { data: misClips, loading: loadingMisClips, error: misClipsError, refetch: refetchMisClips } = useMisClips(user?.id)
 
     const [activeTab, setActiveTab] = useState('todos')
     const [busqueda, setBusqueda] = useState('')
     const [filtroMiembro, setFiltroMiembro] = useState('todos')
+    const uploadDialog = useRef(null)
     const [showUploadModal, setShowUploadModal] = useState(false)
     const [uploadForm, setUploadForm] = useState({ youtube_url: '', titulo: '', descripcion: '' })
     const [uploadStatus, setUploadStatus] = useState('idle')
@@ -31,9 +32,30 @@ function Clips() {
         return () => window.clearInterval(timer)
     }, [uploadCooldown])
 
+    useEffect(() => {
+        if (!showUploadModal) return
+        const dialog = uploadDialog.current
+        const trigger = document.activeElement
+        dialog.showModal()
+        return () => {
+            dialog.close()
+            if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+        }
+    }, [showUploadModal])
+
+    useEffect(() => {
+        if (uploadStatus !== 'success') return
+        const timer = setTimeout(() => {
+            setShowUploadModal(false)
+            setUploadStatus('idle')
+            refetchMisClips()
+        }, 2000)
+        return () => clearTimeout(timer)
+    }, [uploadStatus, refetchMisClips])
+
     const handleUpload = async (e) => {
         e.preventDefault()
-        if (!user || !uploadForm.youtube_url || !uploadForm.titulo || uploadCooldown > 0) return
+        if (uploadStatus === 'loading' || uploadStatus === 'success' || !user || !uploadForm.youtube_url || !uploadForm.titulo.trim() || uploadCooldown > 0) return
 
         try {
             setUploadStatus('loading')
@@ -44,11 +66,6 @@ function Clips() {
             })
             setUploadStatus('success')
             setUploadForm({ youtube_url: '', titulo: '', descripcion: '' })
-            setTimeout(() => {
-                setShowUploadModal(false)
-                setUploadStatus('idle')
-                refetchMisClips()
-            }, 2000)
         } catch (err) {
             console.error(err)
             setUploadStatus('error')
@@ -76,7 +93,7 @@ function Clips() {
                 })
             }))
             .filter(grupo => {
-                const matchMiembro = filtroMiembro === 'todos' || grupo.miembro?.id === filtroMiembro
+                const matchMiembro = filtroMiembro === 'todos' || String(grupo.miembro?.id) === filtroMiembro
                 return matchMiembro && grupo.clips.length > 0
             })
     }, [clipsAgrupados, busqueda, filtroMiembro])
@@ -125,23 +142,24 @@ function Clips() {
                     </div>
                 )}
 
-                {}
                 <div className="filters-bar">
                     <div className="filter-search">
                         <Icon name="video" size={18} />
                         <input
                             type="text"
+                            aria-label="Buscar clips"
                             placeholder="Buscar clips..."
                             value={busqueda}
                             onChange={(e) => setBusqueda(e.target.value)}
                         />
                         {busqueda && (
-                            <button className="clear-search" onClick={() => setBusqueda('')}>
+                            <button aria-label="Borrar búsqueda" className="clear-search" onClick={() => setBusqueda('')}>
                                 <Icon name="close" size={16} />
                             </button>
                         )}
                     </div>
                     <select
+                        aria-label="Filtrar por miembro"
                         className="filter-select"
                         value={filtroMiembro}
                         onChange={(e) => setFiltroMiembro(e.target.value)}
@@ -253,10 +271,10 @@ function Clips() {
                     </section>
                 ))}
 
-                {}
                 {activeTab === 'mis-clips' && (
                     <div className="my-clips-view animate-fade-in">
                         {loadingMisClips && <Loading text="Cargando tus clips..." />}
+                        {misClipsError && <ErrorMessage message="No se pudieron cargar tus clips." onRetry={refetchMisClips} />}
                         {!loadingMisClips && misClips?.length === 0 && (
                             <div className="empty-state">
                                 <Icon name="video" size={48} />
@@ -309,19 +327,19 @@ function Clips() {
                     </div>
                 )}
 
-                {}
                 {showUploadModal && (
-                    <div className="modal-overlay">
+                    <dialog ref={uploadDialog} className="modal-overlay" aria-labelledby="upload-title"
+                        onCancel={() => setShowUploadModal(false)}>
                         <div className="modal-content upload-modal">
                             <div className="modal-header">
-                                <h2>Subir Nuevo Clip</h2>
-                                <button className="btn-close" onClick={() => setShowUploadModal(false)}>
+                                <h2 id="upload-title">Subir Nuevo Clip</h2>
+                                <button aria-label="Cerrar" className="btn-close" onClick={() => setShowUploadModal(false)}>
                                     <Icon name="close" size={20} />
                                 </button>
                             </div>
 
                             {uploadStatus === 'success' ? (
-                                <div className="upload-success">
+                                <div className="upload-success" role="status">
                                     <Icon name="check" size={48} className="text-green" />
                                     <p>¡Clip enviado correctamente!</p>
                                     <p className="text-sm">Tu clip está en revisión y aparecerá pronto.</p>
@@ -329,8 +347,8 @@ function Clips() {
                             ) : (
                                 <form onSubmit={handleUpload}>
                                     <div className="form-group">
-                                        <label>Título del Clip</label>
-                                        <input
+                                        <label htmlFor="clip-title">Título del Clip</label>
+                                        <input id="clip-title"
                                             type="text"
                                             required
                                             value={uploadForm.titulo}
@@ -339,8 +357,8 @@ function Clips() {
                                         />
                                     </div>
                                     <div className="form-group">
-                                        <label>Enlace del Video</label>
-                                        <input
+                                        <label htmlFor="clip-url">Enlace del Video</label>
+                                        <input id="clip-url"
                                             type="url"
                                             required
                                             value={uploadForm.youtube_url}
@@ -350,21 +368,21 @@ function Clips() {
                                         <small>Soporta: YouTube, Medal.tv, archivos directos (.mp4)</small>
                                     </div>
                                     <div className="form-group">
-                                        <label>Descripción (Opcional)</label>
-                                        <textarea
+                                        <label htmlFor="clip-description">Descripción (Opcional)</label>
+                                        <textarea id="clip-description"
                                             value={uploadForm.descripcion}
                                             onChange={e => setUploadForm({ ...uploadForm, descripcion: e.target.value })}
                                             placeholder="Cuenta un poco sobre qué pasó..."
                                         />
                                     </div>
-                                    {uploadStatus === 'error' && <p className="error-text">{uploadCooldown ? `Debes esperar ${Math.ceil(uploadCooldown / 60)} minutos para enviar otro clip.` : uploadError}</p>}
-                                    <button type="submit" className="btn-primary" disabled={uploadStatus === 'loading' || uploadCooldown > 0}>
+                                    {uploadStatus === 'error' && <p role="alert" className="error-text">{uploadCooldown ? `Debes esperar ${Math.ceil(uploadCooldown / 60)} minutos para enviar otro clip.` : uploadError}</p>}
+                                    <button type="submit" className="btn-primary" disabled={uploadStatus === 'success' || uploadStatus === 'loading' || uploadCooldown > 0}>
                                         {uploadStatus === 'loading' ? 'Enviando...' : uploadCooldown ? `Espera ${Math.ceil(uploadCooldown / 60)} min` : 'Enviar Clip'}
                                     </button>
                                 </form>
                             )}
                         </div>
-                    </div>
+                    </dialog>
                 )}
             </main>
 

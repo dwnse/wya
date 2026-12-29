@@ -30,7 +30,7 @@ function Home() {
             (sum, member) => sum + Number(member.puntos_totales || 0), 0)],
         ['Clips publicados', stats.data?.clips_publicados ?? clips.data]
     ]
-    const incomplete = ranking.error || clips.error
+    const incomplete = ranking.error || stats.error || clips.error
 
     function retry() {
         if (ranking.error) ranking.refetch()
@@ -57,7 +57,7 @@ function Home() {
                                 <Icon name="discord" size={20} /> Entrar al Discord
                                 <Icon name="externalLink" size={15} />
                             </a>
-                            {!ranking.loading && !verified && <Link className="membership-cta" to="/solicitar-membresia">
+                            {!ranking.loading && !verified && (!user || !ranking.error) && <Link className="membership-cta" to="/solicitar-membresia">
                                 Solicitar membresía <Icon name="chevronRight" size={16} />
                             </Link>}
                         </div>

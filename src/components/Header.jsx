@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useUserAuth } from '../context/UserAuthContext'
 import { useMiembrosTier } from '../hooks/useSupabase.js'
 import { Icon } from './Icons.jsx'
@@ -29,13 +29,21 @@ function Header({ members }) {
         links: group.links.filter(link => link.path !== '/solicitar-membresia' || !isVerifiedMember)
     })).filter(group => group.links.length)
 
+    const activeMenu = useRef(null)
+
     useEffect(() => {
+        setOpenMenu(null)
+    }, [location.pathname])
+
+    useEffect(() => {
+        if (!openMenu) return
+
         function closeMenus(event) {
-            if (!event.target.closest('.site-nav, .mobile-nav')) setOpenMenu(null)
+            if (!activeMenu.current?.contains(event.target)) setOpenMenu(null)
         }
         function closeOnEscape(event) {
             if (event.key !== 'Escape' || !openMenu) return
-            document.querySelector('details[open] > summary')?.focus()
+            activeMenu.current?.querySelector('summary')?.focus()
             setOpenMenu(null)
         }
         document.addEventListener('click', closeMenus)
@@ -46,9 +54,51 @@ function Header({ members }) {
         }
     }, [openMenu])
 
-    const isActive = (path) => path === '/'
-        ? location.pathname === path
-        : location.pathname.startsWith(path)
+    const isActive = path => location.pathname === path || location.pathname.startsWith(path + '/')
+
+    function renderMenu(label, icon, links, mobile = false) {
+        const expanded = openMenu === label
+        const active = links.some(link => isActive(link.path))
+        return (
+            <details
+                key={label}
+                ref={expanded ? activeMenu : null}
+                className={mobile ? 'mobile-nav-more' : 'nav-dropdown'}
+                open={expanded}
+                onBlur={event => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null)
+                }}
+            >
+                <summary
+                    className={mobile ? 'mobile-nav-link' : undefined}
+                    aria-label={label}
+                    aria-expanded={expanded}
+                    data-active={active}
+                    onClick={event => {
+                        event.preventDefault()
+                        setOpenMenu(expanded ? null : label)
+                    }}
+                >
+                    <Icon name={icon} size={mobile ? 20 : 18} />
+                    <span>{mobile ? 'Más' : label}</span>
+                </summary>
+                <div className={mobile ? 'mobile-nav-menu' : 'nav-dropdown-menu'}>
+                    {links.map(link => (
+                        <Link
+                            key={link.path}
+                            to={link.path}
+                            onClick={() => setOpenMenu(null)}
+                            className={mobile ? 'mobile-nav-link' : undefined}
+                            aria-current={isActive(link.path) ? 'page' : undefined}
+                        >
+                            <Icon name={link.icon} size={mobile ? 20 : 16} />
+                            <span>{link.label}</span>
+                        </Link>
+                    ))}
+                </div>
+            </details>
+        )
+    }
 
     return (
         <>
@@ -90,7 +140,7 @@ function Header({ members }) {
                         <span>{link.label}</span>
                     </Link>
                 ))}
-                {visibleMenuGroups.map(group => <details className="nav-dropdown" key={group.label} open={openMenu === group.label}><summary onClick={event => { event.preventDefault(); setOpenMenu(current => current === group.label ? null : group.label) }}><Icon name={group.icon} size={18} /><span>{group.label}</span></summary><div className="nav-dropdown-menu">{group.links.map(link => <Link key={link.path} to={link.path} onClick={() => setOpenMenu(null)} className={isActive(link.path) ? 'active' : ''}><Icon name={link.icon} size={16} />{link.label}</Link>)}</div></details>)}
+                {visibleMenuGroups.map(group => renderMenu(group.label, group.icon, group.links))}
             </nav>
 
             <div className="site-actions">
@@ -131,8 +181,9 @@ function Header({ members }) {
                         <span>{link.label}</span>
                     </Link>
                 ))}
-                {visibleMenuGroups.length > 0 && <details className="mobile-nav-more" open={openMenu === 'mobile-more'}><summary className="mobile-nav-link" aria-label="Más" onClick={event => { event.preventDefault(); setOpenMenu(current => current === 'mobile-more' ? null : 'mobile-more') }}><Icon name="menu" size={20} /><span>Más</span></summary><div className="mobile-nav-menu">{visibleMenuGroups.flatMap(group => group.links).map(link => <Link key={link.path} to={link.path} onClick={() => setOpenMenu(null)} className={`mobile-nav-link ${isActive(link.path) ? 'active' : ''}`}><Icon name={link.icon} size={20} /><span>{link.label}</span></Link>)}</div></details>}
-                <Link to={isLoggedIn ? '/profile' : '/login'} className="mobile-nav-link" aria-label={isLoggedIn ? "Perfil" : "Iniciar sesión"}>
+                {renderMenu('Más opciones', 'menu', visibleMenuGroups.flatMap(group => group.links), true)}
+                <Link to={isLoggedIn ? '/profile' : '/login'} className="mobile-nav-link" aria-current={isActive(isLoggedIn ? '/profile' : '/login') ? 'page' : undefined}
+                    aria-label={isLoggedIn ? "Perfil" : "Iniciar sesión"}>
                     <Icon name="user" size={20} />
                     <span>{isLoggedIn ? "Perfil" : "Entrar"}</span>
                 </Link>

@@ -114,10 +114,10 @@ function AdminLayout() {
                 </nav>
 
                 <div className="sidebar-footer">
-                    <a href="https://dwnse.github.io/wya/" target="_blank" rel="noopener noreferrer" className="back-app-btn">
+                    <Link to="/" target="_blank" rel="noopener noreferrer" className="back-app-btn">
                         <Icon name="externalLink" size={18} />
                         <span>Ir a la App</span>
-                    </a>
+                    </Link>
 
                     <button onClick={handleLogout} className="logout-btn-footer">
                         <Icon name="logout" size={18} />

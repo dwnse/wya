@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { login } from '../../services/adminService'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../../components/Icons'
@@ -16,7 +16,14 @@ function Login() {
     const [attempts, setAttempts] = useState(() => {
         const stored = localStorage.getItem('admin_login_attempts')
         if (stored) {
-            const { count, timestamp } = JSON.parse(stored)
+            let attempts
+            try {
+                attempts = JSON.parse(stored)
+            } catch {
+                return 0
+            }
+            const { count, timestamp } = attempts ?? {}
+            if (!Number.isInteger(count) || !Number.isFinite(timestamp)) return 0
             if (Date.now() - timestamp > 5 * 60 * 1000) return 0
             return count
         }
@@ -112,10 +119,10 @@ function Login() {
                     </button>
                 </form>
 
-                <a href="https://dwnse.github.io/wya/#/" className="back-link">
+                <Link to="/" className="back-link">
                     <Icon name="chevronRight" size={16} style={{ transform: 'rotate(180deg)' }} />
                     Volver al sitio
-                </a>
+                </Link>
             </div>
         </div>
     )
